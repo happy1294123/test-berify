@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Berify 身份驗證</title>
+	<style>
+		* {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 0;
+		}
+
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			background: #f4f6f9;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			min-height: 100vh;
+		}
+
+		.card {
+			background: #fff;
+			border-radius: 12px;
+			box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+			padding: 48px 40px;
+			width: 100%;
+			max-width: 420px;
+			text-align: center;
+		}
+
+		.logo {
+			width: 140px;
+			margin-bottom: 24px;
+			background-color: black;
+			border-radius: 30%;
+		}
+
+		h1 {
+			font-size: 22px;
+			font-weight: 600;
+			color: #1a1a2e;
+			margin-bottom: 8px;
+		}
+
+		p.subtitle {
+			font-size: 14px;
+			color: #6b7280;
+			margin-bottom: 28px;
+		}
+
+		.input-group {
+			text-align: left;
+			margin-bottom: 20px;
+		}
+
+		.input-group label {
+			display: block;
+			font-size: 13px;
+			font-weight: 500;
+			color: #374151;
+			margin-bottom: 6px;
+		}
+
+		.input-group input {
+			width: 100%;
+			padding: 12px 14px;
+			font-size: 15px;
+			border: 1px solid #d1d5db;
+			border-radius: 8px;
+			outline: none;
+			transition: border-color 0.2s;
+		}
+
+		.input-group input:focus {
+			border-color: #2563eb;
+			box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+		}
+
+		button {
+			width: 100%;
+			padding: 14px;
+			background: #2563eb;
+			color: #fff;
+			font-size: 15px;
+			font-weight: 500;
+			border: none;
+			border-radius: 8px;
+			cursor: pointer;
+			transition: background 0.2s;
+		}
+
+		button:hover:not(:disabled) {
+			background: #1d4ed8;
+		}
+
+		button:disabled {
+			background: #93c5fd;
+			cursor: not-allowed;
+		}
+
+		.status {
+			margin-top: 20px;
+			font-size: 13px;
+			min-height: 20px;
+		}
+
+		.status.loading {
+			color: #6b7280;
+		}
+
+		.status.error {
+			color: #dc2626;
+		}
+
+		.status.success {
+			color: #16a34a;
+		}
+	</style>
+</head>
+
+<body>
+	<div class="card">
+		<!-- <img src="theloop_logo.png" alt="theLOOP" class="logo" /> -->
+		<h1>身份驗證</h1>
+		<p class="subtitle">請填入暱稱後開始 Berify 身份驗證流程</p>
+
+		<div class="input-group">
+			<label for="nickname">暱稱</label>
+			<input type="text" id="nickname" placeholder="請輸入你的暱稱" autocomplete="off"
+				onkeydown="if(event.key==='Enter') startVerification()" />
+		</div>
+
+		<button id="btn" onclick="startVerification()">開始驗證</button>
+		<p class="status" id="status"></p>
+	</div>
+
+	<script>
+		// 部署 code.gs 後，將 Apps Script Web App URL 貼在這裡
+		const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwVDgYkQxwk2d0s-iWtNm3exSCJDZLqCNtYQNUxdG_OPh3JBQgaowvSdMqpeCAUQqnh/exec';
+
+		async function startVerification() {
+			const btn = document.getElementById('btn');
+			const status = document.getElementById('status');
+			const nickname = document.getElementById('nickname').value.trim();
+
+			if (!nickname) {
+				status.className = 'status error';
+				status.textContent = '請先填入暱稱';
+				return;
+			}
+
+			btn.disabled = true;
+
+			try {
+				// Step 1: 寫入 Google Sheets
+				status.className = 'status loading';
+				status.textContent = '記錄資料中...';
+
+				// const sheetUrl = new URL(APPS_SCRIPT_URL);
+				// sheetUrl.searchParams.set('nickname', nickname);
+				// await fetch(sheetUrl.toString(), { mode: 'no-cors' });
+				// await fetch(sheetUrl.toString(), { mode: 'no-cors' });
+				await fetch(APPS_SCRIPT_URL, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ nickname }),
+					mode: 'no-cors'
+				});
+
+
+				// Step 2: 取得 Berify token
+				status.textContent = '取得驗證 token 中...';
+
+				const res = await fetch('https://backend.berify.me/api/thirdParty/createToken', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						apiKeyId: 'idv_pR4mKzT8wQxLhYcN2sVuA9eDfGkJrBtCq7X',
+						secretKey: 'd7f2c9a4-3e6b-4d81-b5a9-2f4c8e1b7a63',
+						redirectUrl: 'https://www.theloop.com.tw/'
+					})
+				});
+
+				const data = await res.json();
+
+				if (!res.ok) {
+					throw new Error(data.message || `HTTP ${res.status}`);
+				}
+
+				const sessionToken = data.sessionToken;
+				if (!sessionToken) {
+					throw new Error('回應中找不到 sessionToken');
+				}
+
+				status.className = 'status success';
+				status.textContent = '取得成功，正在跳轉...';
+
+				window.location.href = `https://idv.berify.me/?token=${encodeURIComponent(sessionToken)}`;
+
+			} catch (err) {
+				status.className = 'status error';
+				status.textContent = `錯誤：${err.message}`;
+				btn.disabled = false;
+			}
+		}
+	</script>
+</body>
+
+</html>

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(open /Users/allen_yeh/Desktop/theLOOP/其他/test-berify/index.html)",
+      "Bash(open \"http://localhost:8080/Users/allen_yeh/Desktop/theLOOP/其他/test-berify/index.html\")",
+      "Bash(open \"http://localhost:8080\")"
+    ]
+  }
+}
